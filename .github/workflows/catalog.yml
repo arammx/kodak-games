@@ -9,7 +9,7 @@ on:
       - '*.jpeg'
       - '*.png'
       - '*.webp'
-      - 'football-upload-*.part'
+      - 'catalog-upload.sha256'
       - 'games/**'
       - 'build_catalog.py'
       - '.github/workflows/catalog.yml'
@@ -27,15 +27,32 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v6
-      - name: Assemble the football upload and update the restaurant viewport
+      - name: Install a staged game upload
         run: |
-          if compgen -G 'football-upload-*.part' > /dev/null; then
-            cat football-upload-*.part | gzip -dc > football.html
-            sha256sum --check football-upload.sha256
-            python3 prepare_landscape.py resturan.html resturan.html
-            git rm -- football-upload-*.part football-upload.sha256
-            git add football.html resturan.html
-          fi
+          if [ ! -f catalog-upload.sha256 ]; then exit 0; fi
+          bundle="$RUNNER_TEMP/catalog-games.tar.gz"
+          cat catalog-upload-*.part > "$bundle"
+          printf '%s  %s\n' "$(cat catalog-upload.sha256)" "$bundle" | sha256sum --check
+          python3 - "$bundle" <<'PY'
+          import re
+          import subprocess
+          import sys
+          import tarfile
+          from pathlib import Path
+
+          with tarfile.open(sys.argv[1], 'r:gz') as archive:
+              members = archive.getmembers()
+              paths = [member.name for member in members]
+              valid = re.compile(r'[a-z0-9][a-z0-9-]{0,47}\.(html|jpg|jpeg|png|webp)')
+              if len(set(paths)) != len(paths) or not all(
+                  member.isfile() and valid.fullmatch(member.name) for member in members
+              ):
+                  raise SystemExit('Invalid game upload contents')
+              for member in members:
+                  Path(member.name).write_bytes(archive.extractfile(member).read())
+              subprocess.run(['git', 'add', '--', *paths], check=True)
+          PY
+          git rm -- catalog-upload-*.part catalog-upload.sha256
       - run: python3 build_catalog.py
       - name: Save updated catalog
         run: |
