@@ -9,7 +9,7 @@ on:
       - '*.jpeg'
       - '*.png'
       - '*.webp'
-      - 'resturan-upload-*.part'
+      - 'football-upload-*.part'
       - 'games/**'
       - 'build_catalog.py'
       - '.github/workflows/catalog.yml'
@@ -27,13 +27,14 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v6
-      - name: Assemble the initial game upload
+      - name: Assemble the football upload and update the restaurant viewport
         run: |
-          if compgen -G 'resturan-upload-*.part' > /dev/null; then
-            cat resturan-upload-*.part | gzip -dc > resturan.html
-            python3 -c "import hashlib,json,pathlib; p=pathlib.Path('resturan.html'); expected=json.loads(pathlib.Path('catalog.json').read_text(encoding='utf-8'))['games'][0]['files'][p.name]['sha256']; assert hashlib.sha256(p.read_bytes()).hexdigest() == expected"
-            git rm -- resturan-upload-*.part
-            git add resturan.html
+          if compgen -G 'football-upload-*.part' > /dev/null; then
+            cat football-upload-*.part | gzip -dc > football.html
+            sha256sum --check football-upload.sha256
+            python3 prepare_landscape.py resturan.html resturan.html
+            git rm -- football-upload-*.part football-upload.sha256
+            git add football.html resturan.html
           fi
       - run: python3 build_catalog.py
       - name: Save updated catalog
