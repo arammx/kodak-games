@@ -50,6 +50,8 @@ jobs:
                   raise SystemExit('Invalid game upload contents')
               for member in members:
                   Path(member.name).write_bytes(archive.extractfile(member).read())
+              if 'lineforcar.html' in paths:
+                  subprocess.run(['python3', 'fit_bridge_archive.py', 'lineforcar.html'], check=True)
               subprocess.run(['git', 'add', '--', *paths], check=True)
           PY
           git rm -- catalog-upload-*.part catalog-upload.sha256
