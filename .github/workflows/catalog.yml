@@ -1,0 +1,46 @@
+name: Update game catalog
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - '*.html'
+      - '*.jpg'
+      - '*.jpeg'
+      - '*.png'
+      - '*.webp'
+      - 'resturan-upload-*.part'
+      - 'games/**'
+      - 'build_catalog.py'
+      - '.github/workflows/catalog.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: game-catalog-main
+  cancel-in-progress: true
+
+jobs:
+  catalog:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v6
+      - name: Assemble the initial game upload
+        run: |
+          if compgen -G 'resturan-upload-*.part' > /dev/null; then
+            cat resturan-upload-*.part | gzip -dc > resturan.html
+            python3 -c "import hashlib,json,pathlib; p=pathlib.Path('resturan.html'); expected=json.loads(pathlib.Path('catalog.json').read_text(encoding='utf-8'))['games'][0]['files'][p.name]['sha256']; assert hashlib.sha256(p.read_bytes()).hexdigest() == expected"
+            git rm -- resturan-upload-*.part
+            git add resturan.html
+          fi
+      - run: python3 build_catalog.py
+      - name: Save updated catalog
+        run: |
+          git add catalog.json
+          if git diff --cached --quiet; then exit 0; fi
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git commit -m 'Update game catalog'
+          git push origin HEAD:main
